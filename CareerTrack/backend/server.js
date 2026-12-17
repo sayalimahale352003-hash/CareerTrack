@@ -7,13 +7,22 @@ const db = require("./db");
 
 const app = express();
 
+// ================= CORS CONFIGURATION =================
+
+const allowedOrigins = [
+    "http://localhost:5173",
+    "https://career-track-khaki.vercel.app"
+];
+
 app.use(cors({
-    origin: process.env.FRONTEND_URL || "http://localhost:5173"
+    origin: allowedOrigins
 }));
 
 app.use(express.json());
 
 const PORT = process.env.PORT || 5000;
+
+// ================= DATABASE HELPERS =================
 
 function query(sql, params = []) {
     return new Promise((resolve, reject) => {
@@ -37,7 +46,10 @@ function execute(sql, params = []) {
     return new Promise((resolve, reject) => {
         db.run(sql, params, function (error) {
             if (error) reject(error);
-            else resolve({ id: this.lastID, changes: this.changes });
+            else resolve({
+                id: this.lastID,
+                changes: this.changes
+            });
         });
     });
 }
@@ -47,6 +59,8 @@ function asyncRoute(handler) {
         Promise.resolve(handler(req, res, next)).catch(next);
     };
 }
+
+// ================= HOME AND HEALTH =================
 
 app.get("/", (req, res) => {
     res.json({ message: "Welcome to CareerTrack API" });
@@ -58,6 +72,7 @@ app.get("/api/health", (req, res) => {
 
 // ================= APPLICATIONS =================
 
+// GET all applications
 app.get("/api/applications", asyncRoute(async (req, res) => {
     const rows = await query(`
         SELECT a.*, c.name AS company_name
@@ -65,20 +80,27 @@ app.get("/api/applications", asyncRoute(async (req, res) => {
         LEFT JOIN companies c ON a.company_id = c.id
         ORDER BY a.id DESC
     `);
+
     res.json(rows);
 }));
 
+// GET application by ID
 app.get("/api/applications/:id", asyncRoute(async (req, res) => {
     const row = await get(
         "SELECT * FROM applications WHERE id = ?",
         [req.params.id]
     );
 
-    if (!row) return res.status(404).json({ error: "Application not found" });
+    if (!row) {
+        return res.status(404).json({
+            error: "Application not found"
+        });
+    }
 
     res.json(row);
 }));
 
+// CREATE application
 app.post("/api/applications", asyncRoute(async (req, res) => {
     const {
         company_id,
@@ -114,6 +136,7 @@ app.post("/api/applications", asyncRoute(async (req, res) => {
     });
 }));
 
+// UPDATE application
 app.put("/api/applications/:id", asyncRoute(async (req, res) => {
     const {
         company_id,
@@ -146,12 +169,17 @@ app.put("/api/applications/:id", asyncRoute(async (req, res) => {
     ]);
 
     if (!result.changes) {
-        return res.status(404).json({ error: "Application not found" });
+        return res.status(404).json({
+            error: "Application not found"
+        });
     }
 
-    res.json({ message: "Application updated successfully" });
+    res.json({
+        message: "Application updated successfully"
+    });
 }));
 
+// DELETE application
 app.delete("/api/applications/:id", asyncRoute(async (req, res) => {
     const result = await execute(
         "DELETE FROM applications WHERE id = ?",
@@ -159,24 +187,35 @@ app.delete("/api/applications/:id", asyncRoute(async (req, res) => {
     );
 
     if (!result.changes) {
-        return res.status(404).json({ error: "Application not found" });
+        return res.status(404).json({
+            error: "Application not found"
+        });
     }
 
-    res.json({ message: "Application deleted successfully" });
+    res.json({
+        message: "Application deleted successfully"
+    });
 }));
 
 // ================= COMPANIES =================
 
+// GET all companies
 app.get("/api/companies", asyncRoute(async (req, res) => {
-    const rows = await query("SELECT * FROM companies ORDER BY id DESC");
+    const rows = await query(
+        "SELECT * FROM companies ORDER BY id DESC"
+    );
+
     res.json(rows);
 }));
 
+// CREATE company
 app.post("/api/companies", asyncRoute(async (req, res) => {
     const { name, website, location } = req.body;
 
     if (!name || !name.trim()) {
-        return res.status(400).json({ error: "Company name is required." });
+        return res.status(400).json({
+            error: "Company name is required."
+        });
     }
 
     const result = await execute(
@@ -190,11 +229,14 @@ app.post("/api/companies", asyncRoute(async (req, res) => {
     });
 }));
 
+// UPDATE company
 app.put("/api/companies/:id", asyncRoute(async (req, res) => {
     const { name, website, location } = req.body;
 
     if (!name || !name.trim()) {
-        return res.status(400).json({ error: "Company name is required." });
+        return res.status(400).json({
+            error: "Company name is required."
+        });
     }
 
     const result = await execute(
@@ -203,12 +245,17 @@ app.put("/api/companies/:id", asyncRoute(async (req, res) => {
     );
 
     if (!result.changes) {
-        return res.status(404).json({ error: "Company not found" });
+        return res.status(404).json({
+            error: "Company not found"
+        });
     }
 
-    res.json({ message: "Company updated successfully" });
+    res.json({
+        message: "Company updated successfully"
+    });
 }));
 
+// DELETE company
 app.delete("/api/companies/:id", asyncRoute(async (req, res) => {
     const result = await execute(
         "DELETE FROM companies WHERE id = ?",
@@ -216,14 +263,19 @@ app.delete("/api/companies/:id", asyncRoute(async (req, res) => {
     );
 
     if (!result.changes) {
-        return res.status(404).json({ error: "Company not found" });
+        return res.status(404).json({
+            error: "Company not found"
+        });
     }
 
-    res.json({ message: "Company deleted successfully" });
+    res.json({
+        message: "Company deleted successfully"
+    });
 }));
 
 // ================= INTERVIEW NOTES =================
 
+// GET all notes
 app.get("/api/notes", asyncRoute(async (req, res) => {
     const rows = await query(`
         SELECT n.*, a.role, c.name AS company_name
@@ -236,11 +288,14 @@ app.get("/api/notes", asyncRoute(async (req, res) => {
     res.json(rows);
 }));
 
+// CREATE note
 app.post("/api/notes", asyncRoute(async (req, res) => {
     const { application_id, content } = req.body;
 
     if (!content || !content.trim()) {
-        return res.status(400).json({ error: "Note content is required." });
+        return res.status(400).json({
+            error: "Note content is required."
+        });
     }
 
     const result = await execute(
@@ -254,11 +309,14 @@ app.post("/api/notes", asyncRoute(async (req, res) => {
     });
 }));
 
+// UPDATE note
 app.put("/api/notes/:id", asyncRoute(async (req, res) => {
     const { application_id, content } = req.body;
 
     if (!content || !content.trim()) {
-        return res.status(400).json({ error: "Note content is required." });
+        return res.status(400).json({
+            error: "Note content is required."
+        });
     }
 
     const result = await execute(
@@ -267,12 +325,17 @@ app.put("/api/notes/:id", asyncRoute(async (req, res) => {
     );
 
     if (!result.changes) {
-        return res.status(404).json({ error: "Note not found" });
+        return res.status(404).json({
+            error: "Note not found"
+        });
     }
 
-    res.json({ message: "Note updated successfully" });
+    res.json({
+        message: "Note updated successfully"
+    });
 }));
 
+// DELETE note
 app.delete("/api/notes/:id", asyncRoute(async (req, res) => {
     const result = await execute(
         "DELETE FROM notes WHERE id = ?",
@@ -280,10 +343,14 @@ app.delete("/api/notes/:id", asyncRoute(async (req, res) => {
     );
 
     if (!result.changes) {
-        return res.status(404).json({ error: "Note not found" });
+        return res.status(404).json({
+            error: "Note not found"
+        });
     }
 
-    res.json({ message: "Note deleted successfully" });
+    res.json({
+        message: "Note deleted successfully"
+    });
 }));
 
 // ================= ERROR HANDLER =================
@@ -298,6 +365,8 @@ app.use((error, req, res, next) => {
             : undefined
     });
 });
+
+// ================= START SERVER =================
 
 app.listen(PORT, () => {
     console.log(`CareerTrack API running at http://localhost:${PORT}`);
